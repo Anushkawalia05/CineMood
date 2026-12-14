@@ -1,52 +1,55 @@
 # CineMood
 
-CineMood is a React movie-discovery project. It helps someone choose a film based on their mood, preferred energy, genre, and available time, then keep a favorites shelf or a watch-later list.
+CineMood is a React movie discovery site built around one practical question: **what should I watch right now?** It combines mood and runtime matching with a searchable TMDB catalogue, personal movie shelves, and community reviews.
 
-## Run it
+## Start the project
 
-```bash
-npm install
-npm run dev
-```
+Use Java 17+, MySQL 8+, Node.js, and the MySQL Connector/J jar in `backend/lib/`.
 
-Open the local URL Vite prints. `npm run build` creates a production build; `npm run lint` checks the source.
+1. Copy `backend/.env.example` to `backend/.env.local` and fill in the local database and TMDB settings. Keep `.env.local` private; it is ignored by Git.
+2. Start MySQL.
+3. From the project folder, run `./backend/setup-local.sh`. It applies the MySQL schema, imports the bundled starter catalogue, and starts the Java API at `http://localhost:8080`.
+4. In another terminal, run `npm install` (the first time) and `npm run dev`, then open the local Vite address.
 
-## What works
+`npm run lint` checks the frontend source and `npm run build` creates the production bundle. `./backend/run.sh` starts the Java console practical; it demonstrates JDBC CRUD, validation, collections, streams, genre reports, watched history, and CSV import/export.
 
-- **Home:** product introduction, mood shortcuts, featured films.
-- **Discover:** search the bundled catalog; filter by mood and genre; sort by rating, year, or runtime. Filter state is kept in the URL so a result view can be bookmarked or shared.
-- **Mood Match:** choose a mood, energy level, and runtime limit. Movies are filtered by mood genres, ranked by genre-based energy fit, then rating; each card explains its match.
-- **Movie details:** title, year, runtime, genres, score, synopsis, and save actions.
-- **Favorites and Watch Later:** separate shelves that update across pages and persist in this browser.
-- **Sign up and Sign in:** local classroom demo accounts. A password is PBKDF2-hashed in the browser and is never sent to a server. This is not production authentication: account data is local to this browser and has no server-side protection or cross-device sync. Never use a real password here.
-- **About & Credits:** explains the discovery concept and credits TMDB as the source of the curated movie metadata and poster images. The site links to TMDB and does not host or stream films.
-- **Feedback:** stores submitted feedback locally in this browser.
-- **Responsive UI:** compact layouts, keyboard-visible focus, labels for form controls, and reduced-motion handling for the main interactive sections.
+## What the website includes
 
-## Data and account limits
+- Mood matching that considers genre, energy, and available time, plus a searchable movie discovery page.
+- TMDB search/discovery with genre and rating filters, paginated infinite scrolling, and a six-hour MySQL response cache. Catalogue pages are imported into the project’s normalized movie and genre tables so saved items and reviews have database records.
+- Movie details, trailer and legal viewing search links, and related recommendations.
+- MySQL-backed accounts with password hashing, expiring bearer sessions, and account-specific favorites, watch-later, and watched lists. Accounts are active immediately after sign-up; this demo does not send verification emails.
+- Community reviews with one review per user per movie, editable replacement, spoiler marking, helpful votes, report submission, and a moderation queue table.
+- Feedback forms for ideas, bugs, and general experience, stored in MySQL and optionally linked to the signed-in account.
+- Responsive layouts, keyboard focus styles, accessible labels, loading/error/empty states, and URL-based Discover filters.
 
-The catalog is a bundled educational sample of 34 films across 20 genres. It does not fetch live movie data, current ratings, or streaming availability. The movie scores are static sample values. TMDB artwork and metadata remain subject to their owners' rights and applicable TMDB terms; this student project is not endorsed or certified by TMDB.
+## Database and Java practical
 
-Favorites, watch-later entries, feedback, and demo accounts are browser-local. To use real accounts or sync across devices, connect a server-side authentication and database service; do not put production credentials or password verification in the browser.
+`backend/sql/schema.sql` defines the normalized relational model, keys, constraints, indexes, review summary view, stored procedure, function, cursor example, and trigger. `backend/sql/practice-queries.sql` has joins, grouping, subqueries, set operations, transactions, and DCL examples. The console app in `backend/src/cinemood/` demonstrates Java classes and records, JDBC, prepared statements, collections, streams, validation, file import/export, and a small producer-consumer exercise.
 
-## How the app is organized
+The assessment can demonstrate a complete path: browse a TMDB result, import it into MySQL, sign in, save it to a personal list, publish a review, and query the resulting records. Use the SQL scripts to explain the ER-to-relational conversion, keys, normalization, joins, views, and constraints.
 
-- `src/pages/` contains route-level screens.
-- `src/components/` contains reusable navigation, forms, cards, and loading/error states.
-- `src/data/fallbackMovies.js` is the static demo catalog.
-- `src/services/movieApi.js` searches the local catalog; the name marks the boundary that can later call a real API.
-- `src/features/movies/moviesSlice.js` manages asynchronous catalog loading and error status with Redux Toolkit.
-- `src/contexts/LibraryContext.jsx` shares favorites and watch-later state across the app (Context API).
-- `src/contexts/AuthContext.jsx` shares the local demo sign-in state (Context API).
-- `src/hooks/` contains reusable hooks for movies and app context.
-- `src/utils/` contains filtering, formatting, browser storage, and local demo password hashing helpers.
+## Local configuration
 
-## Recommendation logic to explain in a viva
+The backend reads settings from `backend/.env.local` when launched with `backend/run.sh`. Set these keys there:
 
-1. `moodMap` maps a chosen feeling to suitable movie genres.
-2. Mood Match removes titles that do not have one of those genres.
-3. The runtime choice removes titles that exceed the user's time limit.
-4. A simple genre heuristic estimates energy (action/adventure/thriller/science fiction = high; drama/romance/family = gentle; otherwise balanced).
-5. Results are ranked by closeness to the chosen energy, with the static rating as a tie-breaker.
+- `CINEMOOD_DB_URL`, `CINEMOOD_DB_USER`, and `CINEMOOD_DB_PASSWORD`
+- `TMDB_READ_ACCESS_TOKEN` and optionally `CINEMOOD_TMDB_REGION`
+The TMDB catalogue reports a clear service error when its token is missing. Never paste secrets into source code, screenshots, class submissions, or Git commits.
 
-This is a transparent rule-based recommender, not machine learning. The genre and energy assumptions are product decisions the team should review, tune, and be ready to explain.
+## Data and service notes
+
+TMDB supplies catalogue metadata and images; the project does not stream films. CineMood is not endorsed or certified by TMDB. The app shows its TMDB credit in the About page. The project’s starting movies remain available for the Java practical even if external services are unavailable.
+
+This is an educational local demonstration. Accounts are not email-verified, so use it for class/demo purposes. Before public production use, add HTTPS, stronger abuse controls and rate limits, account recovery, a moderator interface, and a production-grade session/token storage strategy.
+
+## Code map
+
+- `src/pages/` contains the site screens.
+- `src/components/` contains shared navigation, cards, and interface elements.
+- `src/data/fallbackMovies.js` holds starter examples for the home and mood-match experiences.
+- `src/services/cineMoodApi.js` connects the React app to the Java API.
+- `src/hooks/useTmdbCatalog.js` handles TMDB search, catalogue pages, and infinite scroll.
+- `src/contexts/AuthContext.jsx` and `LibraryContext.jsx` share account and saved-list state.
+- `backend/src/cinemood/server/` contains the Java HTTP API; `service/` holds database and integration logic.
+- `backend/sql/` contains the teaching schema and SQL practice queries.

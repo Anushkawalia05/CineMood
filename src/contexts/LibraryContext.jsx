@@ -1,37 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
 import { LibraryContext } from "./library";
-import { getData, saveData } from "../utils/storage";
-
-function readIds(key, legacyKey) {
-  const stored = getData(key, null);
-  const ids = stored ?? getData(legacyKey, []);
-  return Array.isArray(ids) ? ids : [];
-}
+import { getCollection, setCollectionItem } from "../services/cineMoodApi";
+import { useAuth } from "../hooks/useAuth";
 
 export function LibraryProvider({ children }) {
-  const [favoriteIds, setFavoriteIds] = useState(() => readIds("cinemood:favorites", "favorites"));
-  const [watchlistIds, setWatchlistIds] = useState(() => readIds("cinemood:watchlist", "watchlist"));
+  const { user } = useAuth();
+  const [library, setLibrary] = useState({ owner: null, favorites: [], watchlist: [] });
   const [notice, setNotice] = useState(null);
+  const favoriteIds = useMemo(() => library.owner === user?.id ? library.favorites : [], [library,user?.id]);
+  const watchlistIds = useMemo(() => library.owner === user?.id ? library.watchlist : [], [library,user?.id]);
 
-  useEffect(() => { saveData("cinemood:favorites", favoriteIds); }, [favoriteIds]);
-  useEffect(() => { saveData("cinemood:watchlist", watchlistIds); }, [watchlistIds]);
+  useEffect(() => {
+    let active = true;
+    if (user) Promise.all([getCollection("favorites"), getCollection("watchlist")]).then(([favorites,watchlist]) => { if(active)setLibrary({owner:user.id,favorites,watchlist}); }).catch((error) => setNotice({text:error.message}));
+    return () => { active = false; };
+  }, [user]);
 
   const value = useMemo(() => ({
     favoriteIds,
     watchlistIds,
-    toggleFavorite(movie) {
+    async toggleFavorite(movie) {
+      if (!user) { setNotice({text:"Sign in to save movies to your account."}); return; }
       const previousIds = favoriteIds;
       const removing = previousIds.includes(movie.id);
-      setFavoriteIds((current) => removing ? current.filter((id) => id !== movie.id) : [...current, movie.id]);
-      setNotice({ text: removing ? `Removed ${movie.title} from favorites` : `Saved ${movie.title} to favorites`, undo: () => setFavoriteIds(previousIds) });
+      await setCollectionItem("favorites", movie.id, !removing);
+      setLibrary((current) => ({...current,owner:user.id,favorites:removing?current.favorites.filter((id)=>id!==movie.id):[...current.favorites,movie.id]}));
+      setNotice({ text: removing ? `Removed ${movie.title} from favorites` : `Saved ${movie.title} to favorites`, undo: async () => { await setCollectionItem("favorites", movie.id, previousIds.includes(movie.id)); setLibrary((current)=>({...current,owner:user.id,favorites:previousIds})); } });
     },
-    toggleWatchlist(movie) {
+    async toggleWatchlist(movie) {
+      if (!user) { setNotice({text:"Sign in to save movies to your account."}); return; }
       const previousIds = watchlistIds;
       const removing = previousIds.includes(movie.id);
-      setWatchlistIds((current) => removing ? current.filter((id) => id !== movie.id) : [...current, movie.id]);
-      setNotice({ text: removing ? `Removed ${movie.title} from Watch later` : `Added ${movie.title} to Watch later`, undo: () => setWatchlistIds(previousIds) });
+      await setCollectionItem("watchlist", movie.id, !removing);
+      setLibrary((current) => ({...current,owner:user.id,watchlist:removing?current.watchlist.filter((id)=>id!==movie.id):[...current.watchlist,movie.id]}));
+      setNotice({ text: removing ? `Removed ${movie.title} from Watch later` : `Added ${movie.title} to Watch later`, undo: async () => { await setCollectionItem("watchlist", movie.id, previousIds.includes(movie.id)); setLibrary((current)=>({...current,owner:user.id,watchlist:previousIds})); } });
     }
-  }), [favoriteIds, watchlistIds]);
+  }), [favoriteIds, watchlistIds,user]);
 
   useEffect(() => {
     if (!notice) return undefined;

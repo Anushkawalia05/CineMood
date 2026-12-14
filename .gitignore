@@ -11,6 +11,10 @@ node_modules
 dist
 dist-ssr
 *.local
+backend/cinemood.db
+backend/cinemood.db-shm
+backend/cinemood.db-wal
+backend/out/
 
 # Editor directories and files
 .vscode/*

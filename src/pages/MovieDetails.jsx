@@ -1,88 +1,28 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link,useNavigate,useParams,useSearchParams } from "react-router-dom";
+import { useEffect,useState } from "react";
 import fallbackMovies from "../data/fallbackMovies";
 import { formatRating } from "../utils/formatters";
 import { useLibrary } from "../hooks/useLibrary";
+import { useAuth } from "../hooks/useAuth";
+import { addReview,getCatalogMovie,getLocalMovie,getReviews,getWatched,mapTmdbMovie,markWatched,reportReview,voteReview } from "../services/cineMoodApi";
 import MovieGrid from "../components/MovieGrid";
 import "../styles/movie.css";
-
-function MovieDetails() {
-  const { movieId } = useParams();
-  const navigate = useNavigate();
-  const movie = fallbackMovies.find((item) => String(item.id) === movieId);
-  const { favoriteIds, watchlistIds, toggleFavorite, toggleWatchlist } = useLibrary();
-  const trailerSearch = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${movie?.title || ""} ${movie?.year || ""} official trailer`)}`;
-  const legalViewingSearch = `https://www.justwatch.com/in/search?q=${encodeURIComponent(movie?.title || "")}`;
-  const relatedMovies = movie
-    ? fallbackMovies
-        .filter((item) => item.id !== movie.id && item.genre.some((genre) => movie.genre.includes(genre)))
-        .sort((first, second) => {
-          const firstOverlap = first.genre.filter((genre) => movie.genre.includes(genre)).length;
-          const secondOverlap = second.genre.filter((genre) => movie.genre.includes(genre)).length;
-          return secondOverlap - firstOverlap || second.rating - first.rating;
-        })
-        .slice(0, 4)
-    : [];
-
-  if (!movie) {
-    return (
-      <main className="simple-page">
-        <section className="simple-page-content">
-          <h1>Movie not found</h1>
-          <p>That movie is not in the current movie collection.</p>
-          <Link to="/movies">Back to movies</Link>
-        </section>
-      </main>
-    );
-  }
-
-  return (
-    <main className="movie-details-page">
-      <Link className="movie-details-back" to="/movies">← Back to movies</Link>
-      <article className="movie-details">
-        <div className="movie-details-poster">
-          <img src={movie.poster} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/poster-placeholder.svg"; }} alt={`${movie.title} movie poster`} />
-        </div>
-        <div className="movie-details-content">
-          <h1>{movie.title}</h1>
-          <div className="movie-details-info">
-            <span className="rating-chip"><span aria-hidden="true">★</span> {formatRating(movie.rating)}</span>
-            <span>{movie.year}</span>
-            <span>{movie.runtime} min</span>
-            <span>{movie.genre.join(" · ")}</span>
-          </div>
-          <p className="movie-details-description">{movie.overview}</p>
-          <div className="movie-why-fit"><span className="movie-why-label">Why it may fit your next watch</span><p>A {movie.genre.join(", ").toLowerCase()} story rated {formatRating(movie.rating)}. It’s approximately {movie.runtime} minutes long, so you can see if it fits the time you have.</p></div>
-          <div className="movie-details-actions">
-            <button type="button" onClick={() => toggleFavorite(movie)}>{favoriteIds.includes(movie.id) ? "♥ Saved to favorites" : "♡ Add to favorites"}</button>
-            <button type="button" onClick={() => toggleWatchlist(movie)}>{watchlistIds.includes(movie.id) ? "✓ In watch later" : "+ Watch later"}</button>
-          </div>
-          <div className="movie-discovery-links" aria-label="Movie discovery links">
-            <a href={trailerSearch} target="_blank" rel="noopener noreferrer">Search for the official trailer <span aria-hidden="true">↗</span></a>
-            <a href={legalViewingSearch} target="_blank" rel="noopener noreferrer">Find legal viewing options in India <span aria-hidden="true">↗</span></a>
-          </div>
-        </div>
-      </article>
-      {relatedMovies.length > 0 && (
-        <section className="movie-related-section" aria-labelledby="related-title">
-          <p className="home-section-kicker">Keep the story going</p>
-          <h2 id="related-title">More like {movie.title}</h2>
-          <p>Picked because these films share one or more genres.</p>
-          <MovieGrid
-            movies={relatedMovies}
-            onMovieClick={(item) => navigate(`/movie/${item.id}`)}
-            onFavorite={toggleFavorite}
-            favorites={favoriteIds}
-            onWatchlist={toggleWatchlist}
-            watchlist={watchlistIds}
-            matchReasonForMovie={(item) => {
-              const shared = item.genre.filter((genre) => movie.genre.includes(genre));
-              return `Shares ${shared.join(", ")} with this pick.`;
-            }}
-          />
-        </section>
-      )}
-    </main>
-  );
+function MovieDetails(){
+ const {movieId}=useParams(),[params]=useSearchParams(),tmdbId=params.get("tmdbId"),navigate=useNavigate(),{user}=useAuth();
+ const starterMovie=fallbackMovies.find(m=>String(m.id)===movieId)||null;
+ const [movie,setMovie]=useState(starterMovie),[reviews,setReviews]=useState([]),[watchedRecord,setWatchedRecord]=useState({key:"",value:false}),[reviewMessage,setReviewMessage]=useState(""),[reviewError,setReviewError]=useState("");
+ const watched=watchedRecord.key===`${user?.id||"guest"}/${movieId}`&&watchedRecord.value;
+ const {favoriteIds,watchlistIds,toggleFavorite,toggleWatchlist}=useLibrary();
+ useEffect(()=>{let active=true;if(tmdbId)getCatalogMovie(tmdbId).then(data=>{if(active)setMovie({...mapTmdbMovie(data),id:Number(movieId),tmdbId:Number(tmdbId)});}).catch(()=>{});else if(!starterMovie)getLocalMovie(movieId).then(data=>{if(active)setMovie({...data,genre:data.genre||[]});}).catch(()=>{});getReviews(movieId).then(value=>{if(active)setReviews(value);}).catch(e=>{if(active)setReviewError(e.message);});if(user)getWatched().then(ids=>{if(active)setWatchedRecord({key:`${user.id}/${movieId}`,value:ids.map(Number).includes(Number(movieId))});}).catch(()=>{});return()=>{active=false;};},[movieId,tmdbId,user,starterMovie]);
+ const trailerSearch=`https://www.youtube.com/results?search_query=${encodeURIComponent(`${movie?.title||""} ${movie?.year||""} official trailer`)}`;
+ const legalViewingSearch=`https://www.justwatch.com/in/search?q=${encodeURIComponent(movie?.title||"")}`;
+ const relatedMovies=movie?fallbackMovies.filter(item=>item.id!==movie.id&&item.genre.some(g=>(movie.genre||[]).includes(g))).slice(0,4):[];
+ if(!movie)return <main className="simple-page"><section className="simple-page-content"><h1>Movie not found</h1><p>We couldn’t load that movie. Return to Discover and try again.</p><Link to="/movies">Back to movies</Link></section></main>;
+ const genres=Array.isArray(movie.genre)?movie.genre:[];
+ return <main className="movie-details-page"><Link className="movie-details-back" to="/movies">← Back to movies</Link><article className="movie-details"><div className="movie-details-poster"><img src={movie.poster} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="/poster-placeholder.svg";}} alt={`${movie.title} movie poster`} /></div><div className="movie-details-content"><h1>{movie.title}</h1><div className="movie-details-info"><span className="rating-chip">★ {formatRating(movie.rating)}</span>{movie.year&&<span>{movie.year}</span>}{movie.runtime&&<span>{movie.runtime} min</span>}{genres.length>0&&<span>{genres.join(" · ")}</span>}</div><p className="movie-details-description">{movie.overview}</p><div className="movie-why-fit"><span className="movie-why-label">Why it may fit your next watch</span><p>A {genres.join(", ").toLowerCase()||"movie"} story rated {formatRating(movie.rating)}{movie.runtime?`. It’s approximately ${movie.runtime} minutes long, so you can see if it fits the time you have.`:"."}</p></div><div className="movie-details-actions">{user?<><button type="button" onClick={()=>toggleFavorite(movie)}>{favoriteIds.includes(movie.id)?"♥ Saved to favorites":"♡ Add to favorites"}</button><button type="button" onClick={()=>toggleWatchlist(movie)}>{watchlistIds.includes(movie.id)?"✓ In watch later":"+ Watch later"}</button><button type="button" onClick={async()=>{await markWatched(movie.id);setWatchedRecord({key:`${user.id}/${movieId}`,value:true});}}>{watched?"✓ Watched":"Mark as watched"}</button></>:<Link to="/login">Sign in to save this movie</Link>}</div><div className="movie-discovery-links"><a href={trailerSearch} target="_blank" rel="noopener noreferrer">Search for the official trailer ↗</a><a href={legalViewingSearch} target="_blank" rel="noopener noreferrer">Find legal viewing options in India ↗</a></div></div></article>
+ <section className="movie-reviews" aria-labelledby="reviews-title"><div className="home-section-heading"><div><p className="home-section-kicker">Community movie journal</p><h2 id="reviews-title">Ratings &amp; reviews</h2></div><span>{reviews.length} {reviews.length===1?"review":"reviews"}</span></div>
+ {user?<form className="movie-review-form" onSubmit={async event=>{event.preventDefault();const form=event.currentTarget,data=new FormData(form),score=Number(data.get("score")),text=String(data.get("review")||"").trim();setReviewError("");try{await addReview(movie.id,score,text,data.has("spoiler"));const refreshed=await getReviews(movie.id);setReviews(refreshed);form.reset();setReviewMessage("Your review is saved and visible to other movie fans.");}catch(e){setReviewError(e.message);}}}><label>Rating <select name="score" defaultValue="5">{[5,4,3,2,1].map(score=><option key={score} value={score}>{score} / 5</option>)}</select></label><label htmlFor="movie-review">Your review</label><textarea id="movie-review" name="review" rows="3" maxLength="1200" required placeholder="What stood out to you? Keep it kind and spoiler-aware."/><label className="review-spoiler-label"><input type="checkbox" name="spoiler"/> This review contains spoilers</label><button type="submit">Publish review</button>{reviewMessage&&<span role="status">{reviewMessage}</span>}{reviewError&&<span role="alert">{reviewError}</span>}</form>:<p className="movie-review-empty"><Link to="/login">Sign in</Link> to share a rating and review with the CineMood community.</p>}
+ {reviewError&&<p role="alert">{reviewError}</p>}{reviews.length?<div className="movie-review-list">{reviews.map(review=><article key={review.id||`${review.date}-${review.name}`}><div><strong>{review.name}{review.own?" · You":""}</strong><span>{"★".repeat(Number(review.score))} {review.score}/5</span></div>{review.spoiler?<details><summary>Spoiler review · reveal</summary><p>{review.text}</p></details>:<p>{review.text}</p>}<small>{review.date}</small><div className="review-actions">{user&&!review.own&&<><button type="button" onClick={async()=>{try{await voteReview(review.id);setReviews(await getReviews(movie.id));}catch(e){setReviewError(e.message);}}}>Helpful · {review.helpful}</button><button type="button" onClick={async()=>{const reason=window.prompt("Why are you reporting this review?");if(reason?.trim())try{await reportReview(review.id,reason.trim());setReviewMessage("Thanks. The review has been sent to the moderation queue.");}catch(e){setReviewError(e.message);}}}>Report</button></>}</div></article>)}</div>:<p className="movie-review-empty">{reviewError?"Reviews could not be loaded right now.":"Be the first to leave a rating and review."}</p>}</section>
+ {relatedMovies.length>0&&<section className="movie-related-section"><p className="home-section-kicker">Keep the story going</p><h2>More like {movie.title}</h2><p>Picked because these films share one or more genres.</p><MovieGrid movies={relatedMovies} onMovieClick={item=>navigate(`/movie/${item.id}`)} onFavorite={user?toggleFavorite:undefined} favorites={favoriteIds} onWatchlist={user?toggleWatchlist:undefined} watchlist={watchlistIds}/></section>}</main>;
 }
-
 export default MovieDetails;

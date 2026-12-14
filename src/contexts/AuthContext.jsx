@@ -1,51 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./auth";
-import { checkAccountPassword, makeAccountPassword } from "../utils/demoAuth";
-import { getData, removeData, saveData } from "../utils/storage";
+import { form, request } from "../services/cineMoodApi";
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => getData("cinemood:demo-session", null));
-
-  const value = useMemo(() => ({
-    user,
-    async signUp({ name, email, password }) {
-      const normalizedEmail = email.trim().toLowerCase();
-      const savedAccounts = getData("cinemood:demo-accounts", []);
-      const accounts = Array.isArray(savedAccounts) ? savedAccounts : [];
-      if (accounts.some((account) => account.email === normalizedEmail)) return "An account with this email already exists in this browser.";
-      try {
-        const { salt, passwordHash } = await makeAccountPassword(password);
-        const account = { name: name.trim(), email: normalizedEmail, salt, passwordHash };
-        if (!saveData("cinemood:demo-accounts", [...accounts, account])) return "This browser could not save the demo account.";
-        const session = { name: account.name, email: account.email };
-        if (!saveData("cinemood:demo-session", session)) return "This browser could not start the demo session.";
-        setUser(session);
-        return null;
-      } catch (error) {
-        return error.message || "Could not create this demo account.";
-      }
-    },
-    async signIn({ email, password }) {
-      const normalizedEmail = email.trim().toLowerCase();
-      const savedAccounts = getData("cinemood:demo-accounts", []);
-      const accounts = Array.isArray(savedAccounts) ? savedAccounts : [];
-      const account = accounts.find((item) => item.email === normalizedEmail);
-      if (!account) return "No demo account with this email exists in this browser.";
-      try {
-        if (!await checkAccountPassword(password, account.salt, account.passwordHash)) return "That password does not match this demo account.";
-        const session = { name: account.name, email: account.email };
-        if (!saveData("cinemood:demo-session", session)) return "This browser could not start the demo session.";
-        setUser(session);
-        return null;
-      } catch (error) {
-        return error.message || "Could not sign in.";
-      }
-    },
-    signOut() {
-      removeData("cinemood:demo-session");
-      setUser(null);
-    }
-  }), [user]);
-
+  const [user,setUser]=useState(null);const [ready,setReady]=useState(()=>!localStorage.getItem("cinemood:session-token"));
+  useEffect(()=>{if(!localStorage.getItem("cinemood:session-token"))return;request("/auth/me").then(setUser).catch(()=>localStorage.removeItem("cinemood:session-token")).finally(()=>setReady(true));},[]);
+  const value=useMemo(()=>({user,ready,async signUp(data){try{await request("/auth/signup",{method:"POST",body:form(data)});return null;}catch(e){return e.message;}},async signIn(data){try{const result=await request("/auth/login",{method:"POST",body:form(data)});localStorage.setItem("cinemood:session-token",result.token);setUser(result.user);return null;}catch(e){return e.message;}},async signOut(){const token=localStorage.getItem("cinemood:session-token");try{if(token)await request("/auth/logout",{method:"POST"});}finally{localStorage.removeItem("cinemood:session-token");setUser(null);}}}),[user,ready]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

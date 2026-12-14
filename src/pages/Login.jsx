@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import Icon from "../components/Icon";
 import "../styles/auth.css";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { signIn } = useAuth();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -34,6 +35,7 @@ function Login() {
         <p className="auth-eyebrow">Your movie corner</p>
         <h2 id="login-heading">Sign in</h2>
         <p className="auth-subtitle">Good to see you again.</p>
+        {location.state?.notice && <p className="feedback-success" role="status">{location.state.notice}</p>}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label htmlFor="login-email">Email address</label>
           <input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
@@ -43,7 +45,7 @@ function Login() {
           <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? "Signing in…" : "Sign in"}<span aria-hidden="true">→</span></button>
         </form>
         <p className="auth-switch">New to CineMood? <Link to="/signup">Create an account</Link></p>
-        <p className="auth-demo-note">Class project demo: sign-in works only in the browser where you created the account. Do not use a real password.</p>
+        <p className="auth-demo-note">Your account and saved movie lists are stored in the CineMood database.</p>
       </section>
     </main>
   );

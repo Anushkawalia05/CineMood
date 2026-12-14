@@ -700,7 +700,8 @@
 }
 
 .feedback-form input,
-.feedback-form textarea {
+.feedback-form textarea,
+.feedback-form select {
   padding: 12px;
 
   border: 1px solid #ff1760;
@@ -712,6 +713,8 @@
   font: inherit;
   box-sizing: border-box;
 }
+
+.feedback-form select { cursor: pointer; }
 
 .feedback-form textarea {
   resize: vertical;

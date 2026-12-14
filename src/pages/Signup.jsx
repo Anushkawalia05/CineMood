@@ -24,7 +24,7 @@ function SignUp() {
     const message = await signUp({ name: fields.get("name"), email: fields.get("email"), password });
     setSubmitting(false);
     if (message) setError(message);
-    else navigate("/movies");
+    else navigate("/login", { state: { notice: "Account created. You can sign in now." } });
   }
 
   return (
@@ -46,14 +46,14 @@ function SignUp() {
           <label htmlFor="signup-email">Email address</label>
           <input id="signup-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
           <label htmlFor="signup-password">Password</label>
-          <input id="signup-password" name="password" type="password" autoComplete="new-password" placeholder="At least 8 characters" minLength="8" required />
+          <input id="signup-password" name="password" type="password" autoComplete="new-password" placeholder="At least 12 characters" minLength="12" required />
           <label htmlFor="signup-confirm">Confirm password</label>
-          <input id="signup-confirm" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Type it once more" minLength="8" required />
+          <input id="signup-confirm" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Type it once more" minLength="12" required />
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? "Creating your account…" : "Create account"}<span aria-hidden="true">→</span></button>
         </form>
         <p className="auth-switch">Already have an account? <Link to="/login">Sign in</Link></p>
-        <p className="auth-demo-note">Class project demo: accounts are saved in this browser only. Do not use a real password.</p>
+        <p className="auth-demo-note">Your account is stored in CineMood’s database. You can sign in as soon as it’s created.</p>
       </section>
     </main>
   );

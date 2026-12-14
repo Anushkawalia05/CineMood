@@ -1,40 +1,5 @@
 import { useState } from "react";
-import { getData, saveData } from "../utils/storage";
+import { submitFeedback } from "../services/cineMoodApi";
 import "../styles/home.css";
-
-function Feedback() {
-  const [submitted, setSubmitted] = useState(false);
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const feedback = getData("feedback", []);
-    const saved = saveData("feedback", [
-      ...(Array.isArray(feedback) ? feedback : []),
-      { message: formData.get("message"), submittedAt: new Date().toISOString() }
-    ]);
-    if (!saved) return;
-    setSubmitted(true);
-    event.currentTarget.reset();
-  }
-
-  return (
-    <main className="simple-page">
-      <section className="simple-page-content feedback-content">
-        <p className="discover-tagline">Help us improve</p>
-        <h1>Send feedback</h1>
-        {submitted ? (
-          <p className="feedback-success" role="status">Thanks for sharing your feedback.</p>
-        ) : (
-          <form className="feedback-form" onSubmit={handleSubmit}>
-            <label htmlFor="feedback-message">Your feedback</label>
-            <textarea id="feedback-message" name="message" rows="5" required />
-            <button type="submit">Send feedback</button>
-          </form>
-        )}
-      </section>
-    </main>
-  );
-}
-
+function Feedback(){const [submitted,setSubmitted]=useState(false),[error,setError]=useState(""),[sending,setSending]=useState(false);async function handleSubmit(event){event.preventDefault();const form=event.currentTarget,data=new FormData(form);setSending(true);setError("");try{await submitFeedback({category:data.get("category"),subject:data.get("subject"),message:data.get("message")});setSubmitted(true);form.reset();}catch(e){setError(e.message);}finally{setSending(false);}}return <main className="simple-page"><section className="simple-page-content feedback-content"><p className="discover-tagline">Help us improve</p><h1>Send feedback</h1>{submitted?<p className="feedback-success" role="status">Thanks for sharing your feedback. Your message has been saved for the CineMood team.</p>:<form className="feedback-form" onSubmit={handleSubmit}><label htmlFor="feedback-category">What is this about?</label><select id="feedback-category" name="category" defaultValue="experience"><option value="experience">My experience</option><option value="idea">Feature idea</option><option value="bug">Something is not working</option><option value="other">Other</option></select><label htmlFor="feedback-subject">Subject</label><input id="feedback-subject" name="subject" required maxLength="120" /><label htmlFor="feedback-message">Your feedback</label><textarea id="feedback-message" name="message" rows="5" maxLength="2000" required /><p aria-live="polite">Up to 2000 characters. {error&&<span role="alert">{error}</span>}</p><button type="submit" disabled={sending}>{sending?"Sending…":"Send feedback"}</button></form>}</section></main>;}
 export default Feedback;

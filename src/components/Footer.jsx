@@ -13,12 +13,13 @@ function Footer() {
         </div>
 
         <div className="footer-links">
-          <Link to="/">Home</Link>
-          <Link to="/movies">Movies</Link>
-          <Link to="/favorites">Favorites</Link>
-          <Link to="/mood-match">Mood Match</Link>
-          <Link to="/about">About & credits</Link>
-          <Link to="/feedback">Feedback</Link>
+          <Link to="/">Home</Link>  |
+          <Link to="/movies"> Movies</Link> |
+          <Link to="/favorites"> Favorites</Link> |
+          <Link to="/insights"> Insights</Link> |
+          <Link to="/mood-match"> Mood Match</Link> |
+          <Link to="/about"> About & credits</Link> |
+          <Link to="/feedback"> Feedback</Link>
         </div>
 
       </div>
