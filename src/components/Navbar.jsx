@@ -58,6 +58,8 @@ function Navbar() {
             Favorites
           </Link>
 
+          <Link to="/insights" className={`navbar-link ${location.pathname === "/insights" ? "active-link" : ""}`}>Insights</Link>
+
           <Link to="/mood-match" className={`navbar-link ${location.pathname === "/mood-match" ? "active-link" : ""}`}>
             Mood Match
           </Link>

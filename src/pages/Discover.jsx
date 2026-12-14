@@ -1,10 +1,9 @@
+import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import useMovies from "../hooks/useMovies";
+import useTmdbCatalog from "../hooks/useTmdbCatalog";
 import MovieGrid from "../components/MovieGrid";
 import Loading from "../components/Loading";
-import ErrorMessage from "../components/ErrorMessage";
 import { moodMap } from "../utils/moodMap";
-import fallbackMovies from "../data/fallbackMovies";
 import { useLibrary } from "../hooks/useLibrary";
 import SearchBar from "../components/SearchBar";
 import Icon from "../components/Icon";
@@ -24,7 +23,11 @@ function Discover() {
 
   const { favoriteIds, watchlistIds, toggleFavorite, toggleWatchlist } = useLibrary();
 
-  const { movies, loading, error } = useMovies(query);
+  const sortApi = ({popular:"popularity.desc",rating:"vote_average.desc",newest:"primary_release_date.desc"})[sortBy] || "popularity.desc";
+  const { movies, genres: apiGenres, loading, loadingMore, error, isFallback, hasMore, loadMore } = useTmdbCatalog({search:query,genre:selectedGenre,sort:sortApi});
+  const selectedGenreName = apiGenres.find((genre) => String(genre.id) === selectedGenre)?.name || "";
+  const sentinel = useRef(null);
+  useEffect(() => { if (!sentinel.current || !hasMore || loading) return undefined; const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) loadMore(); }, { rootMargin: "500px" }); observer.observe(sentinel.current); return () => observer.disconnect(); }, [hasMore,loading,loadMore]);
 
   const updateFilter = (key, value) => {
     setSearchParams((current) => {
@@ -47,9 +50,9 @@ function Discover() {
       );
     })
     .filter((movie) => {
-      if (!selectedGenre) return true;
+      if (!selectedGenreName) return true;
       const genres = Array.isArray(movie.genre) ? movie.genre : [movie.genre];
-      return genres.includes(selectedGenre);
+      return genres.includes(selectedGenreName);
     })
     .sort((first, second) => {
       if (sortBy === "rating") return second.rating - first.rating;
@@ -57,7 +60,7 @@ function Discover() {
       if (sortBy === "shortest") return first.runtime - second.runtime;
       return first.id - second.id;
     });
-  const genres = [...new Set(fallbackMovies.flatMap((movie) => movie.genre))].sort();
+  const orderedMovies = sortBy === "shortest" ? [...filteredMovies].sort((a,b)=>(a.runtime||999)-(b.runtime||999)) : filteredMovies;
 
   return (
     <main className="discover-page">
@@ -104,7 +107,7 @@ function Discover() {
             <span className="filter-label"><Icon name="film" size={14} /> Genre</span>
             <select value={selectedGenre} onChange={(event) => updateFilter("genre", event.target.value)}>
               <option value="">Every genre</option>
-              {genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+              {apiGenres.map((genre) => <option key={genre.id} value={genre.id}>{genre.name}</option>)}
             </select>
           </label>
           <label>
@@ -123,25 +126,25 @@ function Discover() {
         <span className="active-filters-label">Showing:</span>
         {query && <button type="button" className="filter-chip" onClick={() => updateFilter("search", "")}>Search: “{query}” <span aria-hidden="true">×</span></button>}
         {selectedMood && <button type="button" className="filter-chip" onClick={() => updateFilter("mood", "")}>{selectedMood} mood <span aria-hidden="true">×</span></button>}
-        {selectedGenre && <button type="button" className="filter-chip" onClick={() => updateFilter("genre", "")}>{selectedGenre} <span aria-hidden="true">×</span></button>}
+        {selectedGenre && <button type="button" className="filter-chip" onClick={() => updateFilter("genre", "")}>{selectedGenreName || "Genre"} <span aria-hidden="true">×</span></button>}
         {sortBy !== "popular" && <button type="button" className="filter-chip" onClick={() => updateFilter("sort", "")}>{({ rating: "Top rated", newest: "Newest first", shortest: "Shortest runtime" })[sortBy] || "Featured"} <span aria-hidden="true">×</span></button>}
         <button type="button" className="clear-filters" onClick={clearFilters}>Clear all</button>
       </div>}
 
       {loading && <Loading />}
 
-      {error && <ErrorMessage message={error} />}
+      {error && <p className="discover-result-count" role="status">{error}</p>}
 
-      {!loading && !error && (
+      {!loading && (
         <>
           <p className="discover-result-count" aria-live="polite">
-            {filteredMovies.length} {filteredMovies.length === 1 ? "film" : "films"} to explore
+            {filteredMovies.length} {filteredMovies.length === 1 ? "film" : "films"} {isFallback ? "in the starter collection" : "loaded from TMDB"}
           </p>
           {filteredMovies.length > 0 ? (
             <MovieGrid
-              movies={filteredMovies}
+              movies={orderedMovies}
               onMovieClick={(movie) => {
-                navigate(`/movie/${movie.id}`);
+                navigate(`/movie/${movie.id}?tmdbId=${movie.tmdbId}`);
               }}
               onFavorite={toggleFavorite}
               favorites={favoriteIds}
@@ -157,6 +160,7 @@ function Discover() {
               <button className="empty-state-action" type="button" onClick={clearFilters}>Clear filters and browse all movies</button>
             </div>
           )}
+          {hasMore && <div ref={sentinel} className="discover-result-count" aria-live="polite">{loadingMore ? "Finding more movies…" : "Keep scrolling to explore more"}</div>}
         </>
       )}
     </main>
